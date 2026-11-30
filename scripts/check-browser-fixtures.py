@@ -16,6 +16,11 @@ def main():
         raise ValueError("unknown browser suite selection")
     if not suites:
         return
+    if os.environ.get("RUNNER_ENVIRONMENT") == "self-hosted" and hasattr(os, "sched_getaffinity"):
+        available = sorted(os.sched_getaffinity(0))
+        count = min(4, len(available))
+        start = os.getpid() % len(available)
+        os.sched_setaffinity(0, (available + available)[start:start + count])
     command = ["cargo", "build", "--locked", "--target", "wasm32-unknown-unknown"]
     for suite in suites:
         command.extend(["--example", suite.replace("-", "_")])

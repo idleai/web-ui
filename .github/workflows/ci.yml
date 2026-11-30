@@ -46,7 +46,10 @@ permissions:
 jobs:
   dependencies:
     name: Preflight and dependencies
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: &linux_ci >-
+      ${{ !inputs.revision && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository ||
+           github.ref_type == 'branch' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name))
+          && vars.IDLE_LINUX_RUNNER || vars.IDLE_HOSTED_LINUX_RUNNER }}
     defaults:
       run:
         working-directory: web-ui
@@ -112,7 +115,7 @@ jobs:
       BROWSER_SUITES: ${{ needs.dependencies.outputs.browser }}
       CHROME_VERSION: 156.0.8078.47
       IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: *linux_ci
     defaults:
       run:
         working-directory: web-ui
@@ -134,6 +137,7 @@ jobs:
       - name: Restore this build's dependency selection
         run: python3 scripts/release_dependencies.py restore
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: "web-ui -> target"
       - name: Install cargo-deny
@@ -163,6 +167,12 @@ jobs:
           OUTPUT="$(npx @puppeteer/browsers install chrome@"$CHROME_VERSION" --path "$RUNNER_TOOL_CACHE/idle-chrome")"
           CHROME_EXECUTABLE="$(printf '%s\n' "$OUTPUT" | tail -n 1 | awk '{print $NF}')"
           test -x "$CHROME_EXECUTABLE"
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            launcher="$RUNNER_TEMP/idle-ci-chrome"
+            printf '#!/bin/bash\nexec %q --renderer-process-limit=2 --num-raster-threads=2 "$@"\n' "$CHROME_EXECUTABLE" > "$launcher"
+            chmod 700 "$launcher"
+            CHROME_EXECUTABLE="$launcher"
+          fi
           echo "path=$CHROME_EXECUTABLE" >> "$GITHUB_OUTPUT"
       - name: Build selected fixtures once and test them
         if: needs.dependencies.outputs.browser != '[]'
@@ -201,7 +211,7 @@ jobs:
     name: CI required
     if: always()
     needs: [dependencies, check, windows_dependencies]
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: *linux_ci
     permissions:
       contents: read
       actions: read

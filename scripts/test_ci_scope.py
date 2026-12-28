@@ -1,6 +1,12 @@
+import importlib
+import json
+import os
+import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from ci_scope import BROWSERS, select
 
@@ -58,6 +64,71 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(select(["Cargo.lock"], quick=True)["browser"], ["history"])
         self.assertEqual(select(["tests/sessions.browser.mjs"], quick=True)["browser"], ["sessions"])
         self.assertEqual(select([], quick=True, full=True)["browser"], list(BROWSERS))
+
+
+class BrowserFixtureTests(unittest.TestCase):
+    fixtures = importlib.import_module("check-browser-fixtures")
+
+    def run_fixtures(self, suites, runner="self-hosted"):
+        env = {"BROWSER_SUITES": json.dumps(suites), "RUNNER_ENVIRONMENT": runner}
+        with patch.dict(os.environ, env):
+            self.fixtures.main()
+
+    @patch("subprocess.run")
+    def test_invalid_or_empty_selection_starts_no_processes(self, run):
+        self.run_fixtures([])
+        for suites in (["history", "history"], ["unknown"], "history"):
+            with self.assertRaises(ValueError):
+                self.run_fixtures(suites)
+        run.assert_not_called()
+
+    @patch("subprocess.run")
+    def test_hosted_fixtures_stay_sequential(self, run):
+        self.run_fixtures(["history", "sessions"], "github-hosted")
+        self.assertEqual([call.args[0][0] for call in run.call_args_list],
+                         ["cargo", "bash", "npm", "bash", "npm"])
+
+    @patch("subprocess.run")
+    def test_self_hosted_builds_once_and_runs_both_suites(self, run):
+        start = threading.Barrier(2, timeout=5)
+
+        def command(args, **kwargs):
+            self.assertTrue(kwargs["check"])
+            if args[0] == "bash":
+                start.wait()
+
+        run.side_effect = command
+        self.run_fixtures(["history-details", "sessions"])
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(commands[0][-4:], ["--example", "history_details", "--example", "sessions"])
+        self.assertCountEqual(commands[1:], [
+            ["bash", "scripts/build-history-details.sh"], ["npm", "run", "test:history-details:browser"],
+            ["bash", "scripts/build-sessions.sh"], ["npm", "run", "test:sessions:browser"],
+        ])
+
+    @patch("subprocess.run")
+    def test_bound_concurrent_wasm_links_only_for_large_self_hosted_builds(self, run):
+        for runner, suites, limited in (("self-hosted", BROWSERS, True),
+                                        ("github-hosted", BROWSERS, False),
+                                        ("self-hosted", BROWSERS[:1], False)):
+            with self.subTest(runner=runner, suites=suites):
+                run.reset_mock()
+                self.run_fixtures(suites, runner)
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertEqual("--jobs=3" in commands[0], limited)
+                self.assertEqual(commands[0].count("--example"), len(suites))
+                self.assertCountEqual([cmd[-1] for cmd in commands if cmd[0] == "npm"],
+                                      [f"test:{suite}:browser" for suite in suites])
+
+    @patch("subprocess.run")
+    def test_browser_failure_fails_the_job(self, run):
+        def command(args, **kwargs):
+            if args[-1] == "test:sessions:browser":
+                raise subprocess.CalledProcessError(1, args)
+
+        run.side_effect = command
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_fixtures(["history", "sessions"])
 
 
 if __name__ == "__main__":

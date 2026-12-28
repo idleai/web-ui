@@ -16,9 +16,9 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "app-core"
-version = "0.4.3"
+version = "0.4.4"
 source = "sparse+https://raw.githubusercontent.com/idleai/app-core/cargo-index/"
-checksum = "da19564deb6fd9973d0c03e798c478596dd1df16b9d363e4ff2e5cb0eff67bf6"
+checksum = "4b7b11c1284fadad66f981c1be4e7327fefb73efc1f3d6a0dc8cdc4b8cda8239"
 dependencies = [
  "bincode",
  "crux_core",
@@ -1026,9 +1026,9 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
 name = "idle-history"
-version = "0.7.3"
+version = "0.7.4"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "5d19b81ed8ef4008071ff90b120753c988e7fbb48cf473830ddf6e453cae7ad9"
+checksum = "16621591e05e2ab00796f2ced1ca67791f7e6cb87a8e2a5b162ed19c2dbcc39e"
 dependencies = [
  "editchain-core",
  "facet",
@@ -1039,9 +1039,9 @@ dependencies = [
 
 [[package]]
 name = "idle-history-graph"
-version = "0.7.3"
+version = "0.7.4"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "7f1e2b7edf13a95566cf2d50f515d8c44e0ab3d777cbaaaa613c30949e23f657"
+checksum = "2f9771065196f2a8780816c024cd3e460bfeb9e1b0da047ddb3c6ab428ebefd4"
 dependencies = [
  "editchain-index",
  "serde",
@@ -1049,9 +1049,9 @@ dependencies = [
 
 [[package]]
 name = "idle-history-native"
-version = "0.7.3"
+version = "0.7.4"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "07a0976b78098124bc0df3fcfe37a0e76c5e4833a45c036530741a6fe3d2f60d"
+checksum = "a01d6f8c8a43c7de12470359170b8f8f4b3befbecdd86fce26551053d92ecab0"
 dependencies = [
  "editchain-core",
  "editchain-engine",
@@ -1062,9 +1062,9 @@ dependencies = [
 
 [[package]]
 name = "idle-protocol"
-version = "0.7.3"
+version = "0.7.4"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "8a9f339178b320e095963b092f5809e3b9d7c2f74f753f5e09fc04e123f25e79"
+checksum = "1fbe49ddc40e051c46c1e1dc897cd03f1ab234fbea59e77e70059fde8e0333db"
 dependencies = [
  "facet",
  "serde",

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2](https://github.com/idleai/web-ui/compare/web-ui-v0.4.1...web-ui-v0.4.2) - 2026-12-28
+
+### Other
+
+- update serde_json to 1.0.157 for the dependency checks
+
 ## [0.4.1](https://github.com/idleai/web-ui/compare/web-ui-v0.4.0...web-ui-v0.4.1) - 2026-11-02
 
 ### Fixed

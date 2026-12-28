@@ -112,31 +112,34 @@ jobs:
   check:
     needs: dependencies
     env:
-      BROWSER_SUITES: ${{ needs.dependencies.outputs.browser }}
-      CHROME_VERSION: 156.0.8078.47
       IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
     runs-on: *linux_ci
     defaults:
       run:
         working-directory: web-ui
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           path: web-ui
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - &rust
+        uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.97.0
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
-      - uses: actions/download-artifact@v8
+      - &download_dependencies
+        uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.dependencies.outputs.artifact_id }}
           path: ${{ github.workspace }}/../release-inputs
-      - name: Restore this build's dependency selection
+      - &restore_dependencies
+        name: Restore this build's dependency selection
         run: python3 scripts/release_dependencies.py restore
-      - uses: Swatinem/rust-cache@v2
+      - &rust_cache
+        uses: Swatinem/rust-cache@v2
         if: runner.environment == 'github-hosted'
         with:
           workspaces: "web-ui -> target"
@@ -145,7 +148,28 @@ jobs:
         with:
           tool: cargo-deny@0.20.2
           fallback: none
-      - run: bash scripts/check.sh
+      # A full-platform replay can check out a tag predating the target flags.
+      - run: bash scripts/check.sh ${{ !inputs.all_platforms && '--native' || '' }}
+
+  wasm:
+    name: WebAssembly
+    needs: dependencies
+    env:
+      BROWSER_SUITES: ${{ needs.dependencies.outputs.browser }}
+      CHROME_VERSION: 156.0.8078.47
+      IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
+    runs-on: *linux_ci
+    defaults:
+      run:
+        working-directory: web-ui
+    steps:
+      - *checkout
+      - *rust
+      - *download_dependencies
+      - *restore_dependencies
+      - *rust_cache
+      - run: bash scripts/check.sh --wasm
+        if: ${{ !inputs.all_platforms }}
       - name: Install browser fixture tools
         if: needs.dependencies.outputs.browser != '[]'
         uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
@@ -212,7 +236,7 @@ jobs:
   required:
     name: CI required
     if: always()
-    needs: [dependencies, check, windows_dependencies]
+    needs: [dependencies, check, wasm, windows_dependencies]
     runs-on: *linux_ci
     permissions:
       contents: read
